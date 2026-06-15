@@ -1,9 +1,12 @@
-# Data — never commit patient imaging
-data/
-data_synth/
+# Data — never commit patient imaging.
+# Anchored to repo root so they do NOT match the source package neuroseg/data/.
+/data/
+/data_synth/
 *.dcm
 *.nii
 *.nii.gz
+*.npy
+splits.json
 
 # Model artifacts / runs
 runs/

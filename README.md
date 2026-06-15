@@ -1,114 +1,152 @@
-# NeuroGlioma-CT — Brain Tumor Screening Model (Research / Educational)
+# neuroseg — Explainable & Uncertainty-Aware Brain-Tumor Segmentation in MRI
 
-A reproducible deep-learning pipeline for **classifying brain tumors (including
-astrocytomas and other gliomas) from head CT/MRI slices**, trained on public
-datasets. It produces a calibrated tumor-probability score per image plus
-Grad-CAM heatmaps showing *where* the model is looking.
+A research-grade PyTorch framework for an ISEF-level study:
 
-> ## ⚠️ READ THIS FIRST — Medical & Scientific Disclaimer
->
-> **This is a research and educational project. It is NOT a medical device.**
-> It is **not** FDA/CE cleared, **not** validated on clinical populations, and
-> **must not** be used to make any real diagnostic or treatment decision for any
-> human being. Always consult a board-certified radiologist / neuro-oncologist.
->
-> ### About "diagnosing the cancer before it is even there"
->
-> The original goal was to detect brain cancer *before it exists*. We need to be
-> honest about this, because getting it wrong causes real harm:
->
-> - **You cannot diagnose a tumor that is not present.** A classifier learns from
->   imaging *findings*. If there is no tumor and no imaging correlate, there is
->   nothing in the pixels to detect. A model that "predicts" cancer on a normal
->   scan is not seeing the future — it is producing a **false positive**, which
->   in the real world leads to anxiety, unnecessary biopsies, radiation, and cost.
-> - **What is actually achievable** and is what this project targets:
->   1. **Earlier detection** — flagging small, subtle, or easily-missed lesions
->      that are *already present* but not yet symptomatic.
->   2. **Triage / prioritization** — pushing suspicious scans to the top of a
->      radiologist's worklist.
->   3. **Risk stratification** — when paired with longitudinal data, estimating
->      the probability that a borderline finding progresses. This needs follow-up
->      scans over time, not a single image, and is treated here as a research
->      direction, not a delivered capability.
-> - **CT vs MRI:** Low-grade astrocytomas are often **occult or only subtly
->   visible on non-contrast CT**; MRI is the clinical standard for glioma
->   characterization. This pipeline is modality-agnostic, but you will get
->   stronger, more clinically meaningful results on MRI. Treat CT-only results as
->   a screening/triage signal, not characterization.
->
-> Bottom line: this tool can help find cancer **earlier**, not before it physically
-> exists.
+> **An Explainable and Uncertainty-Aware Deep Learning Framework for Brain Tumor
+> Detection and Segmentation in MRI Scans.**
+
+This is a **scientific machine-learning system, not an app**. It is built to run
+a controlled experiment — a baseline model versus an improved model — and to
+produce the tables and figures a science-fair paper needs: Dice / sensitivity /
+specificity / ROC-AUC, Monte-Carlo-dropout uncertainty maps, Grad-CAM
+explanations, and robustness-under-corruption curves.
+
+> ## ⚠️ Medical & scientific disclaimer
+> This is a **research and educational** project. It is **not** a medical device,
+> is **not** validated on clinical populations, and **must not** be used for any
+> real diagnostic or treatment decision. A model "detecting" tumor on a
+> tumor-free scan is producing a **false positive**, not foresight. The point of
+> the uncertainty and robustness work here is precisely to *measure and expose*
+> when the model should not be trusted.
 
 ---
 
-## What this repo gives you
+## What's in the box
 
-- A clean, configurable training pipeline (PyTorch) for tumor classification.
-- Transfer learning (ResNet/EfficientNet) **and** a small from-scratch CNN.
-- Proper **patient-level** train/val/test splitting to avoid data leakage.
-- Honest evaluation: ROC-AUC, PR-AUC, sensitivity/specificity at chosen
-  operating points, confusion matrix, and **probability calibration**.
-- **Grad-CAM** explainability so you can see whether the model attends to the
-  lesion or to spurious artifacts.
-- A synthetic-data generator so you can smoke-test the whole pipeline in seconds
-  without downloading any real (and ethically sensitive) patient data.
+| Component | Where | Notes |
+|---|---|---|
+| 1. Data pipeline (BraTS / TCIA) | `neuroseg/data/` | NIfTI slice loader + on-the-fly **synthetic phantoms** so the whole pipeline runs with **no download** |
+| 2. MRI preprocessing | `neuroseg/data/preprocessing.py` | percentile clipping, brain-masked z-score, resampling |
+| 3. Baseline model | `neuroseg/models/unet.py` | standard 2-D U-Net (the control) |
+| 4. Improved model | `neuroseg/models/attention_unet.py` | attention gates + **MC-dropout** + auxiliary **detection head** |
+| 5. Training | `neuroseg/training/` | Dice / BCE / Tversky / Focal-Tversky losses, AMP, cosine LR, early stopping |
+| 6. Evaluation | `neuroseg/evaluation/` | Dice, IoU, accuracy, sensitivity, specificity, **ROC-AUC** |
+| 7. Uncertainty | `neuroseg/uncertainty/` | Monte-Carlo dropout: predictive entropy + mutual information (BALD) |
+| 8. Explainability | `neuroseg/explainability/` | **Seg-Grad-CAM** saliency maps |
+| 9. Robustness | `neuroseg/robustness/` | 7 MRI corruptions × 5 severities (noise, bias field, motion, domain shift) |
 
-## Public datasets (you download these yourself)
+Everything is plain, heavily-commented PyTorch organized as a small library, so
+each piece can be read, modified, and cited independently.
 
-This repo does **not** redistribute patient data. Obtain it from the source and
-follow each dataset's license / data-use agreement:
-
-| Dataset | Modality | Labels | Link |
-|---|---|---|---|
-| Brain Tumor MRI Dataset (Kaggle, Nickparvar) | MRI | glioma / meningioma / pituitary / no-tumor | kaggle.com/datasets/masoudnickparvar/brain-tumor-mri-dataset |
-| Figshare Brain Tumor Dataset (Cheng et al.) | MRI | meningioma / glioma / pituitary | figshare.com/articles/dataset/brain_tumor_dataset/1512427 |
-| BraTS (Brain Tumor Segmentation Challenge) | MRI (multi-seq) | glioma sub-regions + grade | synapse.org / med.upenn.edu/cbica/brats |
-| TCGA-GBM / TCGA-LGG (TCIA) | MRI + CT | glioblastoma / low-grade glioma | cancerimagingarchive.net |
-| CQ500 | Head CT | various intracranial findings | headctstudy.qure.ai |
-
-Expected on-disk layout (one folder per class, see `configs/default.yaml`):
-
-```
-data/
-  train/
-    glioma/ img001.png ...
-    no_tumor/ ...
-  val/
-  test/
-```
-
-> **Note on astrocytomas specifically:** astrocytoma is a *glioma* (grades 1–4;
-> grade 4 = glioblastoma). The Kaggle/Figshare sets label the broad `glioma`
-> class. For grade-level astrocytoma work, use BraTS / TCGA-LGG which carry grade
-> and molecular annotations.
-
-## Quick start
+## Install
 
 ```bash
 pip install -r requirements.txt
-
-# 1) Smoke-test the full pipeline with synthetic data (no download needed)
-python scripts/make_synthetic_data.py --out data_synth --classes glioma no_tumor --per-class 60
-python -m src.train --config configs/default.yaml --data-root data_synth --epochs 1 --quick
-
-# 2) Train on a real public dataset you downloaded into ./data
-python -m src.train --config configs/default.yaml --data-root data
-
-# 3) Evaluate
-python -m src.evaluate --config configs/default.yaml --data-root data --checkpoint runs/best.pt
-
-# 4) Predict on a single image (prints calibrated probability + saves Grad-CAM)
-python -m src.inference --checkpoint runs/best.pt --image path/to/slice.png --gradcam out.png
 ```
 
-## Responsible-use checklist
+## Quick start (no data download — uses synthetic phantoms)
 
-- [ ] I am using public, properly-licensed, de-identified data.
-- [ ] I split by **patient**, not by image, to avoid leakage-inflated metrics.
-- [ ] I report sensitivity/specificity with confidence intervals, not just accuracy.
-- [ ] I will not present model output as a diagnosis to any patient.
-- [ ] I understand a "positive on a normal scan" is a false positive, not foresight.
+```bash
+# 1) Train the improved model on synthetic MRI in ~minutes on CPU
+python -m scripts.train --config configs/improved.yaml --quick
+
+# 2) Evaluate it, with MC-dropout uncertainty + qualitative figures
+python -m scripts.evaluate --config configs/improved.yaml \
+    --checkpoint runs/improved/best.pt --mc-samples 20
+
+# 3) Generate Grad-CAM explanations + uncertainty panels
+python -m scripts.explain --config configs/improved.yaml \
+    --checkpoint runs/improved/best.pt --num 6 --mc-samples 20
+
+# 4) Robustness / dataset-shift stress test (degradation + uncertainty curves)
+python -m scripts.run_robustness --config configs/improved.yaml \
+    --checkpoint runs/improved/best.pt --mc-samples 15
+```
+
+### The headline experiment — baseline vs improved, in one command
+
+```bash
+python -m scripts.run_experiment --out-dir runs/experiment          # full run
+python -m scripts.run_experiment --out-dir runs/experiment --quick  # fast smoke run
+```
+
+This trains both models under identical settings and writes
+`runs/experiment/comparison.md` (the metrics table), `experiment_report.json`,
+and overlaid robustness curves. This is the artifact to put in the paper.
+
+> Note: in a 2-epoch `--quick` run the dropout-regularized improved model can
+> *underperform* the baseline — it needs a full training budget to converge.
+> Run without `--quick` for the real comparison.
+
+## Using the real datasets (you download them yourself)
+
+This repo never redistributes patient data. Obtain it from the source under its
+data-use agreement, convert to the BraTS file layout, then build a
+**patient-level** split (critical to avoid leakage from adjacent slices):
+
+```bash
+python -m scripts.prepare_brats --root /data/BraTS2021 --out splits.json
+python -m scripts.train --config configs/improved.yaml \
+    --set data.dataset=brats data.root=/data/BraTS2021
+```
+
+| Dataset | Modality | Link |
+|---|---|---|
+| BraTS (Brain Tumor Segmentation Challenge) | multi-sequence MRI + voxel labels | synapse.org / med.upenn.edu/cbica/brats |
+| TCGA-GBM / TCGA-LGG (TCIA) | MRI (+ grade / molecular) | cancerimagingarchive.net |
+
+Expected per-patient layout (BraTS convention):
+
+```
+BraTS2021_00000/
+  BraTS2021_00000_t1.nii.gz  _t1ce.nii.gz  _t2.nii.gz  _flair.nii.gz  _seg.nii.gz
+```
+
+## Configuration
+
+Experiments are driven by typed YAML configs (`configs/baseline.yaml`,
+`configs/improved.yaml`). Override any field on the command line:
+
+```bash
+python -m scripts.train --config configs/improved.yaml \
+    --set train.lr=5e-4 model.depth=5 data.image_size=192
+```
+
+The exact resolved config is saved into every run directory for reproducibility.
+
+## Tests
+
+```bash
+pytest tests/test_neuroseg.py -q     # full-pipeline smoke + unit tests, ~seconds on CPU
+```
+
+## Documentation for the paper
+
+- `docs/methods.md` — methods section (preprocessing, models, losses, uncertainty, metrics)
+- `docs/experiment_protocol.md` — exactly how to reproduce the results
+- `docs/paper_outline.md` — an ISEF paper / poster skeleton mapped to this code
+
+## Project layout
+
+```
+neuroseg/            # the library
+  data/              # datasets, preprocessing, synthetic phantoms, augmentation
+  models/            # baseline U-Net, improved Attention U-Net, factory
+  training/          # losses + training loop
+  evaluation/        # metrics + evaluation driver
+  uncertainty/       # Monte-Carlo dropout
+  explainability/    # Seg-Grad-CAM
+  robustness/        # corruptions + robustness runner
+  utils/             # seeding, I/O, visualization
+scripts/             # CLI entry points (train, evaluate, explain, robustness, experiment)
+configs/             # baseline.yaml, improved.yaml
+docs/                # methods, protocol, paper outline
+tests/               # pytest suite
+```
+
+> **Legacy note:** `src/` contains an earlier 2-D tumor *classification* prototype
+> (`NeuroGlioma-CT`), preserved as a pure-detection reference. The segmentation
+> framework above (`neuroseg/`) is the current project.
 
 ## License
 

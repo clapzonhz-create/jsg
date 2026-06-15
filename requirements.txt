@@ -1,8 +1,18 @@
+# Core deep-learning stack
 torch>=2.0
 torchvision>=0.15
+
+# Scientific computing
 numpy>=1.23
-pillow>=9.0
-scikit-learn>=1.2
+scipy>=1.9            # resampling, filtering, MRI corruptions
+scikit-learn>=1.2    # ROC-AUC and related metrics
+matplotlib>=3.6      # paper figures (overlays, uncertainty, robustness curves)
+pillow>=9.0          # image I/O for the legacy classification prototype (src/)
+
+# Medical imaging I/O (only needed for real BraTS / TCIA NIfTI volumes)
+nibabel>=5.0
+
+# Configuration, progress, testing
 pyyaml>=6.0
-matplotlib>=3.6
 tqdm>=4.64
+pytest>=7.0
