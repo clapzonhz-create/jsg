@@ -1,0 +1,25 @@
+# Data — never commit patient imaging
+data/
+data_synth/
+*.dcm
+*.nii
+*.nii.gz
+
+# Model artifacts / runs
+runs/
+*.pt
+*.pth
+*.onnx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+*.swp

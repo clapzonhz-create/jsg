@@ -1,0 +1,41 @@
+# Default configuration for NeuroGlioma-CT.
+# Override any field on the command line, e.g. --epochs 5 --batch-size 16
+
+seed: 1337
+
+data:
+  # Folder layout: <data_root>/{train,val,test}/<class_name>/*.png
+  # If only a flat <data_root>/<class_name>/ exists, the loader will create
+  # patient-grouped train/val/test splits automatically (see data.py).
+  image_size: 224
+  grayscale: false        # CT/MRI are single-channel; set true to keep 1 channel
+  classes: [glioma, no_tumor]   # order defines label indices; "positive" class below
+  positive_class: glioma         # the class treated as "tumor present" for sens/spec
+  # Regex that extracts a patient/subject id from a filename so we can split by
+  # patient and avoid leakage. Default: take text before first underscore/dot.
+  patient_id_regex: '^([^_.]+)'
+  val_fraction: 0.15
+  test_fraction: 0.15
+  num_workers: 2
+
+model:
+  arch: resnet18          # resnet18 | resnet50 | efficientnet_b0 | simplecnn
+  pretrained: true
+  dropout: 0.3
+
+train:
+  epochs: 25
+  batch_size: 32
+  lr: 0.0003
+  weight_decay: 0.0001
+  # Class weights handle imbalance; "auto" computes inverse-frequency weights.
+  class_weights: auto
+  label_smoothing: 0.05
+  early_stop_patience: 6
+  amp: false              # mixed precision (GPU only)
+  out_dir: runs
+
+eval:
+  # Operating point for reporting sensitivity/specificity. "youden" picks the
+  # threshold maximizing (sensitivity + specificity - 1) on the validation set.
+  threshold: youden
