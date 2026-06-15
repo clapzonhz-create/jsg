@@ -124,6 +124,7 @@ pytest tests/test_neuroseg.py -q     # full-pipeline smoke + unit tests, ~second
 
 - `docs/methods.md` — methods section (preprocessing, models, losses, uncertainty, metrics)
 - `docs/experiment_protocol.md` — exactly how to reproduce the results
+- `docs/results.md` — results from a synthetic-phantom run (robustness + uncertainty)
 - `docs/paper_outline.md` — an ISEF paper / poster skeleton mapped to this code
 
 ## Project layout
