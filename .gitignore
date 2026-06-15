@@ -10,6 +10,7 @@ splits.json
 
 # Model artifacts / runs
 runs/
+*_console.log
 *.pt
 *.pth
 *.onnx
