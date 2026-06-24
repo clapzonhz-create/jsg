@@ -1,0 +1,46 @@
+# Improved model: Attention U-Net + Monte-Carlo dropout + auxiliary detection.
+# This is the experimental ("treatment") configuration in the study.
+experiment: improved
+out_dir: runs/improved
+device: auto          # auto | cpu | cuda
+
+data:
+  root: data_synth
+  dataset: synthetic  # synthetic | brats | tcia
+  modalities: [t1, t1ce, t2, flair]
+  image_size: 128
+  num_classes: 1      # binary whole-tumor segmentation
+  keep_empty_fraction: 0.30
+  val_fraction: 0.15
+  test_fraction: 0.15
+  num_workers: 2
+
+model:
+  name: attention_unet
+  base_channels: 32
+  depth: 4
+  dropout: 0.2        # kept ACTIVE at inference for MC-dropout uncertainty
+  use_attention: true
+
+train:
+  epochs: 60
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.00001
+  optimizer: adamw
+  scheduler: cosine
+  loss: dice_bce
+  dice_weight: 1.0
+  bce_weight: 1.0
+  amp: true
+  grad_clip: 5.0
+  early_stopping_patience: 12
+  seed: 1337
+
+uncertainty:
+  enabled: true
+  mc_samples: 20
+
+robustness:
+  corruptions: [gaussian_noise, rician_noise, bias_field, motion_blur, intensity_shift, gamma]
+  severities: [1, 2, 3, 4, 5]

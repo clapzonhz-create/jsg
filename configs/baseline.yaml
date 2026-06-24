@@ -1,0 +1,47 @@
+# Baseline model: plain 2-D U-Net, no attention, no dropout.
+# This is the control configuration; every metric in the paper is reported as a
+# delta against this model so each added component can be attributed.
+experiment: baseline
+out_dir: runs/baseline
+device: auto
+
+data:
+  root: data_synth
+  dataset: synthetic
+  modalities: [t1, t1ce, t2, flair]
+  image_size: 128
+  num_classes: 1
+  keep_empty_fraction: 0.30
+  val_fraction: 0.15
+  test_fraction: 0.15
+  num_workers: 2
+
+model:
+  name: unet
+  base_channels: 32
+  depth: 4
+  dropout: 0.0        # no MC-dropout: the control has no uncertainty estimate
+  use_attention: false
+
+train:
+  epochs: 60
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.00001
+  optimizer: adamw
+  scheduler: cosine
+  loss: dice_bce
+  dice_weight: 1.0
+  bce_weight: 1.0
+  amp: true
+  grad_clip: 5.0
+  early_stopping_patience: 12
+  seed: 1337
+
+uncertainty:
+  enabled: false
+  mc_samples: 0
+
+robustness:
+  corruptions: [gaussian_noise, rician_noise, bias_field, motion_blur, intensity_shift, gamma]
+  severities: [1, 2, 3, 4, 5]
